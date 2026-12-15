@@ -27,6 +27,7 @@
                 <option value="EUR">EUR (€)</option>
                 <option value="GBP">GBP (£)</option>
             </select>
+            <p>Illustrative fixed exchange rates; not live market rates.</p>
             <div class="balance-card">
                 <h2>Total Balance</h2>
                 <h1 id="balance">$0.00</h1>
@@ -41,7 +42,7 @@
 
         <div class="transaction-form">
             <input type="text" id="description" placeholder="Description">
-            <input type="number" id="amount" placeholder="Amount">
+            <input type="number" id="amount" min="0.01" step="0.01" placeholder="Amount">
             <select id="type">
                 <option value="income">Income</option>
                 <option value="expense">Expense</option>
@@ -105,11 +106,13 @@
 
         <div class="recurring-transactions">
             <h3>Recurring Payments</h3>
-            <button onclick="setupRecurring()">Set Up Recurring</button>
+            <button onclick="setupRecurring()">Save Monthly Template</button>
+            <p>Templates are applied manually; no automatic payments.</p>
+            <ul id="recurring-list"></ul>
         </div>
 
         <div class="export-options">
-            <button onclick="exportToPDF()">Export PDF</button>
+            <button onclick="exportToPDF()">Print / Save PDF</button>
             <button onclick="exportToCSV()">Export CSV</button>
         </div>
 

@@ -1,0 +1,65 @@
+const assert = require("node:assert/strict");
+const { chromium } = require("playwright");
+const fs=require("node:fs/promises");
+const http=require("node:http");
+const path=require("node:path");
+(async()=>{
+  const allowed=new Set(["index.html","main.js","style.css","manifest.json","favicon.svg"]);
+  const types={".html":"text/html",".js":"text/javascript",".css":"text/css",".json":"application/json",".svg":"image/svg+xml"};
+  const server=http.createServer(async(req,res)=>{
+    const file=req.url==="/"?"index.html":req.url.slice(1);
+    if(!allowed.has(file)){res.writeHead(404).end();return;}
+    res.writeHead(200,{"Content-Type":types[path.extname(file)]}).end(await fs.readFile(file));
+  });
+  await new Promise(r=>server.listen(0,"127.0.0.1",r));
+  let browser;
+  try{
+    browser=await chromium.launch();
+    const page=await browser.newPage(),errors=[];
+    page.on("pageerror",e=>errors.push(e.message));
+    await page.goto("http://127.0.0.1:"+server.address().port);
+    await page.locator("#description").fill("<b>pay</b>");
+    await page.locator("#amount").fill("100");
+    await page.getByRole("button",{name:"Add Transaction",exact:true}).click();
+    assert.equal(await page.locator("#balance").textContent(),"USD 100.00");
+    assert.equal(await page.locator("#transaction-list strong").textContent(),"<b>pay</b>");
+    assert.equal(await page.locator("#transaction-list b").count(),0);
+    const original=await page.evaluate(()=>localStorage.getItem("transactions"));
+    await page.locator("#currency-selector").selectOption("EUR");
+    assert.equal(await page.locator("#balance").textContent(),"EUR 85.00");
+    await page.reload();
+    assert.equal(await page.locator("#balance").textContent(),"EUR 85.00");
+    await page.locator("#currency-selector").selectOption("USD");
+    assert.equal(await page.evaluate(()=>localStorage.getItem("transactions")),original);
+    await page.getByRole("button",{name:"Quick Expense"}).click();
+    await page.locator("#description").fill("=1+2");
+    await page.locator("#amount").fill("25");
+    await page.getByRole("button",{name:"Add Transaction",exact:true}).click();
+    assert.equal(await page.locator("#balance").textContent(),"USD 75.00");
+    await page.locator("#monthly-budget").fill("50");
+    await page.locator("#monthly-budget").press("Tab");
+    assert.equal(await page.locator("#budget-progress").textContent(),"50% of monthly budget");
+    await page.locator("#transaction-search").fill("pay");
+    assert.equal(await page.locator("#transaction-list li").count(),1);
+    await page.locator("#transaction-search").fill("");
+    assert.equal(await page.locator("#transaction-list li").count(),2);
+    assert.equal(await page.evaluate(()=>evaluateExpression("2+3*4")),14);
+    assert.equal(await page.evaluate(()=>{try{evaluateExpression("alert(1)");return false;}catch{return true;}}),true);
+    assert.equal(await page.evaluate(()=>{try{evaluateExpression("1/0");return false;}catch{return true;}}),true);
+    const downloadPromise=page.waitForEvent("download");
+    await page.getByRole("button",{name:"Export CSV"}).click();
+    const download=await downloadPromise;
+    const csv=await fs.readFile(await download.path(),"utf8");
+    assert.ok(csv.includes("'=1+2"));
+    await page.locator("#description").fill("Rent template");
+    await page.locator("#amount").fill("10");
+    await page.getByRole("button",{name:"Save Monthly Template"}).click();
+    assert.equal(await page.locator("#recurring-list li").count(),1);
+    await page.reload();
+    assert.equal(await page.locator("#recurring-list li").count(),1);
+    await page.getByRole("button",{name:"Use template"}).click();
+    assert.equal(await page.locator("#description").inputValue(),"Rent template");
+    assert.deepEqual(errors,[]);
+    console.log("Budget browser smoke passed");
+  }finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}
+})().catch(e=>{console.error(e);process.exitCode=1;});

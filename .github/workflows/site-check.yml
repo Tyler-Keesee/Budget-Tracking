@@ -14,3 +14,7 @@ jobs:
       - run: node --check main.js
       - name: Verify referenced icons and manifest
         run: node -e "const fs=require('fs');const html=fs.readFileSync('index.html','utf8');const m=JSON.parse(fs.readFileSync('manifest.json','utf8'));if(!html.includes('favicon.svg')||!html.includes('manifest.json')||!fs.existsSync('favicon.svg')||m.icons.some(i=>!fs.existsSync(i.src)))process.exit(1)"
+
+      - run: npm install --no-save --package-lock=false playwright@1.66.0
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/browser-smoke.cjs
