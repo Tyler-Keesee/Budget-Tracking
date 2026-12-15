@@ -39,7 +39,7 @@ function persist(next) {
 function budgetAmount() {
     const raw=Number(localStorage.getItem('monthlyBudget'));
     const currency=localStorage.getItem('monthlyBudgetCurrency');
-    return Number.isFinite(raw)&&raw>0?convert(raw,validCurrency(currency)?currency:'USD'):0;
+    return Number.isFinite(raw)&&raw>0?convert(raw,validCurrency(currency)?currency:selectedCurrency):0;
 }
 function updateCurrency(currency) {
     if(!validCurrency(currency))return;
